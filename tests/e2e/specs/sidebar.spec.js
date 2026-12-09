@@ -7,6 +7,7 @@ const { test, expect } = require( '@wordpress/e2e-test-utils-playwright' );
  * Internal dependencies
  */
 const {
+	openPanelsMenu,
 	openMinimap,
 	closeMinimap,
 	getMinimap,
@@ -21,10 +22,7 @@ test.describe( 'Minimap sidebar', () => {
 	test( 'is offered under Panels in the editor options menu', async ( {
 		page,
 	} ) => {
-		await page
-			.getByRole( 'region', { name: 'Editor top bar' } )
-			.getByRole( 'button', { name: 'Options' } )
-			.click();
+		await openPanelsMenu( page );
 
 		const menuItem = page.getByRole( 'menuitemcheckbox', {
 			name: 'Block Minimap',
