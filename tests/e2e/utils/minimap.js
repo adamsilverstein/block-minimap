@@ -10,6 +10,31 @@ const { expect } = require( '@wordpress/e2e-test-utils-playwright' );
 const TEST_IMAGE_URL = '/wp-includes/images/w-logo-blue.png';
 
 /**
+ * Opens the editor options menu at the Panels section, where the minimap's
+ * menu item lives.
+ *
+ * WordPress 7.2 moved Panels into a submenu of the options menu; earlier
+ * versions list the panel items directly in the menu.
+ *
+ * @param {import('@playwright/test').Page} page Playwright page.
+ */
+async function openPanelsMenu( page ) {
+	await page
+		.getByRole( 'region', { name: 'Editor top bar' } )
+		.getByRole( 'button', { name: 'Options' } )
+		.click();
+	await expect( page.getByRole( 'menu', { name: 'Options' } ) ).toBeVisible();
+
+	const panelsSubmenu = page.getByRole( 'menuitem', {
+		name: 'Panels',
+		exact: true,
+	} );
+	if ( await panelsSubmenu.isVisible() ) {
+		await panelsSubmenu.click();
+	}
+}
+
+/**
  * Opens the minimap the way a user does: the editor options menu, under Panels.
  *
  * Every spec goes through the real entry point rather than dispatching to the
@@ -18,10 +43,7 @@ const TEST_IMAGE_URL = '/wp-includes/images/w-logo-blue.png';
  * @param {import('@playwright/test').Page} page Playwright page.
  */
 async function openMinimap( page ) {
-	await page
-		.getByRole( 'region', { name: 'Editor top bar' } )
-		.getByRole( 'button', { name: 'Options' } )
-		.click();
+	await openPanelsMenu( page );
 	await page.getByRole( 'menuitemcheckbox', { name: 'Block Minimap' } ).click();
 
 	await expect( getMinimap( page ) ).toBeVisible();
@@ -33,10 +55,7 @@ async function openMinimap( page ) {
  * @param {import('@playwright/test').Page} page Playwright page.
  */
 async function closeMinimap( page ) {
-	await page
-		.getByRole( 'region', { name: 'Editor top bar' } )
-		.getByRole( 'button', { name: 'Options' } )
-		.click();
+	await openPanelsMenu( page );
 	await page.getByRole( 'menuitemcheckbox', { name: 'Block Minimap' } ).click();
 
 	await expect( getMinimap( page ) ).toBeHidden();
@@ -91,6 +110,7 @@ function saveSpotlight( page, enabled ) {
 module.exports = {
 	saveSpotlight,
 	TEST_IMAGE_URL,
+	openPanelsMenu,
 	openMinimap,
 	closeMinimap,
 	getMinimap,
