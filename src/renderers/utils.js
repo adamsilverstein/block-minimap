@@ -31,14 +31,31 @@ export const toPlainText = ( value ) => {
 };
 
 /**
- * Whether a block is a paragraph with no text, which the minimap draws as
- * blank space.
+ * Whether a block is a paragraph with no visible content, which the minimap
+ * draws as blank space. Whitespace, `&nbsp;` and line breaks alone count as
+ * empty; any other element, such as an inline image, does not.
  *
  * @param {Object} block Block to check.
  * @return {boolean} True for an empty paragraph.
  */
-export const isEmptyParagraph = ( block ) =>
-	block.name === 'core/paragraph' && ! toHtml( block.attributes.content );
+export const isEmptyParagraph = ( block ) => {
+	if ( block.name !== 'core/paragraph' ) {
+		return false;
+	}
+
+	const html = toHtml( block.attributes.content );
+
+	if ( ! html ) {
+		return true;
+	}
+
+	const { body } = new window.DOMParser().parseFromString(
+		html,
+		'text/html'
+	);
+
+	return ! body.textContent.trim() && ! body.querySelector( ':not(br)' );
+};
 
 /**
  * Whether a block has inner blocks that draw something. Children that are

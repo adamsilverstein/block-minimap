@@ -28,10 +28,18 @@
 	line-height: 1.2;
 }
 
-/* An empty paragraph is blank space, as tall as one line of text. */
+/*
+ * An empty paragraph is blank space, as tall as one line of text. The line
+ * is drawn inside the padding, so the entry matches a one line text band.
+ */
 .minimap-empty {
 	background-color: transparent;
-	min-height: 1.2em;
+}
+
+.minimap-empty::before {
+	content: "";
+	display: block;
+	height: 1.2em;
 }
 
 /* Tier 1 fallback: the block's icon and title in a band. */
@@ -388,6 +396,11 @@ pre.minimap-pre {
 	max-height: none;
 	object-fit: contain;
 	object-position: left top;
+}
+
+/* An empty paragraph keeps one line of the canvas's leading. */
+#minimap-container > .minimap-empty[data-minimap-in-view]::before {
+	height: calc( 1em * var( --minimap-lens-leading, 1.2 ) );
 }
 
 #minimap-container > .minimap-block:is( h1, h2, h3, h4, h5, h6 )[data-minimap-in-view] {
