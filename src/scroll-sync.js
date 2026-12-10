@@ -631,7 +631,8 @@ export default class ScrollSync {
 					: getCanvasContentEnd( this.canvas );
 
 			if ( top < viewBottom && bottom > scrollTop ) {
-				spans.set( id, bottom - top );
+				// A hidden block can sit below the next one's top.
+				spans.set( id, Math.max( 0, bottom - top ) );
 			}
 		} );
 
@@ -666,6 +667,11 @@ export default class ScrollSync {
 			Object.entries( this.lens.properties ).forEach(
 				( [ name, value ] ) => setStyle( this.container, name, value )
 			);
+		} else {
+			// Entries fall back to their full size and spacing without a lens.
+			Array.from( this.container.style )
+				.filter( ( name ) => name.startsWith( '--minimap-lens' ) )
+				.forEach( ( name ) => setStyle( this.container, name, '' ) );
 		}
 	}
 
