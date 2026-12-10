@@ -238,6 +238,55 @@ for ( const spotlight of [ true, false ] ) {
 			expect( position ).toBeLessThan( 0.8 );
 		} );
 
+		test( 'clicking a link in an entry scrolls without leaving the editor', async ( {
+			page,
+		} ) => {
+			const entry = await findVisibleEntry( page, 'last' );
+
+			expect( entry ).not.toBeNull();
+
+			await page.evaluate( ( index ) => {
+				const { getBlockOrder } =
+					window.wp.data.select( 'core/block-editor' );
+
+				window.wp.data
+					.dispatch( 'core/block-editor' )
+					.updateBlockAttributes( getBlockOrder()[ index ], {
+						content:
+							'<a href="/?minimap-link-followed">A linked paragraph</a> with more text after it.',
+					} );
+
+				// Leaving the editor may be held up by its unsaved changes
+				// prompt, so record whether the click was stopped instead.
+				window.addEventListener( 'click', ( event ) => {
+					if ( event.target.closest( '#minimap-container a' ) ) {
+						window.minimapLinkPrevented = event.defaultPrevented;
+					}
+				} );
+			}, entry.index );
+
+			const link = getMinimap( page ).locator(
+				'a[href="/?minimap-link-followed"]'
+			);
+
+			await expect( link ).toHaveCount( 1 );
+
+			const url = page.url();
+			const box = await link.boundingBox();
+
+			await page.mouse.click( box.x + 5, box.y + box.height / 2 );
+
+			await expect
+				.poll( () =>
+					page.evaluate( () => window.minimapLinkPrevented )
+				)
+				.toBe( true );
+			expect( page.url() ).toBe( url );
+			await expect
+				.poll( () => paragraphInCanvas( page, entry.index ) )
+				.toBeLessThan( 0.8 );
+		} );
+
 		test( 'pressing and dragging across the minimap does not jump', async ( {
 			page,
 		} ) => {

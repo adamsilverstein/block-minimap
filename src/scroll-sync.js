@@ -1046,6 +1046,11 @@ export default class ScrollSync {
 
 		this.press = null;
 
+		// Entries draw rich text as HTML, links included: never follow one.
+		if ( event.target.closest( 'a' ) ) {
+			event.preventDefault();
+		}
+
 		if ( ! this.canvas || ! this.minimapScroller ) {
 			return;
 		}
@@ -1060,6 +1065,8 @@ export default class ScrollSync {
 		if ( moved || ( selection && ! selection.isCollapsed ) ) {
 			return;
 		}
+
+		event.preventDefault();
 
 		const scroller = this.canvas.scroller;
 		const points = this.getSpotlightBreakpoints(
