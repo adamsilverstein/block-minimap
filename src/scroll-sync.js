@@ -382,6 +382,7 @@ export default class ScrollSync {
 		this.drag = null;
 		this.dragFrame = null;
 		this.lens = null;
+		this.resizeObserver = null;
 		// The scroll position each side was last moved to by the sync itself.
 		this.expected = new Map();
 
@@ -455,7 +456,32 @@ export default class ScrollSync {
 		}
 	}
 
+	/**
+	 * Resyncs when the canvas content changes height without scrolling,
+	 * such as when an image finishes loading, so the entries in view keep
+	 * their blocks' heights.
+	 *
+	 * @param {Object} canvas The canvas view.
+	 */
+	observeCanvas( canvas ) {
+		const view = canvas.root.ownerDocument.defaultView;
+
+		if ( ! view.ResizeObserver ) {
+			return;
+		}
+
+		this.resizeObserver = new view.ResizeObserver( this.syncFromCanvas );
+		this.resizeObserver.observe(
+			canvas.root.querySelector( '.is-root-container' ) || canvas.root
+		);
+	}
+
 	detachCanvas() {
+		if ( this.resizeObserver ) {
+			this.resizeObserver.disconnect();
+			this.resizeObserver = null;
+		}
+
 		if ( this.canvas ) {
 			this.canvas.eventTarget.removeEventListener(
 				'scroll',
