@@ -17,7 +17,7 @@ module.exports = [
 					use: [
 						{
 							loader: 'babel-loader',
-							query: {
+							options: {
 								plugins: [ 'lodash' ],
 								presets: [ '@babel/env', '@babel/preset-react' ],
 							}

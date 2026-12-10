@@ -4,10 +4,10 @@
   "description": "",
   "main": "minimap.js",
   "scripts": {
-    "build": "NODE_OPTIONS=--openssl-legacy-provider webpack --mode=production",
-    "build:dev": "NODE_OPTIONS=--openssl-legacy-provider webpack --mode=development --devtool cheap-source-map --output-pathinfo",
+    "build": "webpack --mode=production",
+    "build:dev": "webpack --mode=development --devtool cheap-source-map",
     "plugin-zip": "npm run build && bin/plugin-zip.sh",
-    "watch": "NODE_OPTIONS=--openssl-legacy-provider webpack --watch --mode=development --devtool cheap-module-eval-source-map --output-pathinfo",
+    "watch": "webpack --watch --mode=development --devtool eval-cheap-module-source-map",
     "format": "wp-scripts format",
     "env:start": "wp-env start",
     "env:stop": "wp-env stop",
@@ -28,17 +28,14 @@
     "@playwright/test": "^1.62.1",
     "@wordpress/e2e-test-utils-playwright": "^3.4.0",
     "@wordpress/env": "^10.39.0",
-    "@wordpress/scripts": "^36.1.0",
-    "babel-loader": "^8.0.6",
+    "@wordpress/scripts": "^37.3.0",
+    "babel-loader": "^10.1.1",
     "babel-plugin-lodash": "^3.3.4",
-    "css-loader": "^3.2.0",
-    "eslint": "^6.6.0",
-    "eslint-plugin-react": "^7.16.0",
-    "prettier": "^1.19.1",
-    "style-loader": "^1.0.0",
-    "webpack": "^4.41.2",
-    "webpack-cli": "^3.3.10",
-    "webpackbar": "^4.0.0"
+    "css-loader": "^7.1.5",
+    "style-loader": "^4.0.0",
+    "webpack": "^5.113.0",
+    "webpack-cli": "^7.3.3",
+    "webpackbar": "^7.0.0"
   },
   "globals": {
     "wp": "off"
