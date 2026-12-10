@@ -439,6 +439,11 @@ pre.minimap-pre {
 	padding: 0 4px;
 }
 
+/* A click on the minimap jumps the canvas there (#86). */
+#minimap-container {
+	cursor: pointer;
+}
+
 .minimap-spotlight {
 	position: absolute;
 	top: 0;

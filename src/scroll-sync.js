@@ -1010,6 +1010,44 @@ export default class ScrollSync {
 	}
 
 	/**
+	 * Scrolls the canvas to center the content under a click on the
+	 * minimap, through the same breakpoints the spotlight is placed with.
+	 *
+	 * @param {MouseEvent} event The click on the minimap container.
+	 */
+	navigateTo( event ) {
+		if ( event.button !== 0 || ! this.canvas || ! this.minimapScroller ) {
+			return;
+		}
+
+		// A click that ends a text selection is not a request to jump.
+		const selection = this.container.ownerDocument.getSelection();
+
+		if ( selection && ! selection.isCollapsed ) {
+			return;
+		}
+
+		const scroller = this.canvas.scroller;
+		const points = this.getSpotlightBreakpoints(
+			getCanvasAnchors( this.canvas ),
+			getMinimapAnchors( this.container, this.minimapScroller )
+		);
+		const offset = mapOffset(
+			points,
+			event.clientY - this.container.getBoundingClientRect().top,
+			true
+		);
+		const reduceMotion = window.matchMedia(
+			'(prefers-reduced-motion: reduce)'
+		).matches;
+
+		scroller.scrollTo( {
+			top: Math.max( 0, offset - scroller.clientHeight / 2 ),
+			behavior: reduceMotion ? 'instant' : 'smooth',
+		} );
+	}
+
+	/**
 	 * Starts dragging the spotlight, which scrolls the canvas.
 	 *
 	 * @param {PointerEvent} event The pointerdown event on the spotlight.

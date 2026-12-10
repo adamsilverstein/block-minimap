@@ -75,6 +75,7 @@ export default class Minimap extends PureComponent {
 		this.setSize = this.setSize.bind( this );
 		this.setSpotlight = this.setSpotlight.bind( this );
 		// The scroll sync only exists once mounted, so look it up per event.
+		this.navigateTo = ( event ) => this.scrollSync.navigateTo( event );
 		this.dragHandlers = {
 			onPointerDown: ( event ) => this.scrollSync.startDrag( event ),
 			onPointerMove: ( event ) => this.scrollSync.moveDrag( event ),
@@ -197,8 +198,15 @@ export default class Minimap extends PureComponent {
 						spotlight ? ' has-spotlight' : ''
 					}` }
 				>
+					{ /*
+					 * Clicking jumps the canvas to that spot. Like the
+					 * spotlight drag, this is a pointer shortcut: keyboard
+					 * and screen reader users scroll the canvas itself.
+					 */ }
+					{ /* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */ }
 					<div
 						id="minimap-container"
+						onClick={ this.navigateTo }
 						className={ `is-size-${ resolved }${
 							scale < 1 ? ' is-compact' : ''
 						}` }
