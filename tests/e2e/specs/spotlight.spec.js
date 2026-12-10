@@ -365,6 +365,37 @@ test.describe( 'Viewport spotlight', () => {
 				} );
 			} )
 			.toBe( true );
+
+		// Entries leaving the frame give back their block heights.
+		const sizedEntries = ( selector ) =>
+			getMinimap( page ).evaluate(
+				( container, entries ) =>
+					Array.from(
+						container.querySelectorAll( entries ),
+						( entry ) =>
+							entry.style.getPropertyValue(
+								'--minimap-lens-height'
+							)
+					).filter( Boolean ).length,
+				selector
+			);
+
+		await page.frame( { name: 'editor-canvas' } ).evaluate( () => {
+			document.scrollingElement.scrollTo( 0, 0 );
+		} );
+		await expect
+			.poll( () =>
+				sizedEntries( ':scope > :not([data-minimap-in-view])' )
+			)
+			.toBe( 0 );
+		expect( await sizedEntries( ':scope > [data-minimap-in-view]' ) ).toBe(
+			await getMinimap( page )
+				.locator( ':scope > [data-minimap-in-view]' )
+				.count()
+		);
+
+		await spotlightToggle( page ).uncheck();
+		await expect.poll( () => sizedEntries( ':scope > *' ) ).toBe( 0 );
 	} );
 
 	test( 'draws the entries in view at full size in compact sizes', async ( {
