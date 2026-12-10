@@ -1,7 +1,12 @@
 /**
  * Internal dependencies
  */
-import { blockClasses, toHtml } from './utils';
+import {
+	blockClasses,
+	hasVisibleChildren,
+	isEmptyParagraph,
+	toHtml,
+} from './utils';
 import { renderChip } from './generic';
 import { renderInner } from './containers';
 
@@ -47,6 +52,28 @@ export const renderText = ( block ) => {
 			{ ink( content ) }
 		</div>
 	);
+};
+
+/**
+ * Renders a paragraph as tiny text.
+ *
+ * An empty paragraph is usually spacing the author left between blocks, so
+ * it renders as blank space of the same height rather than a title chip.
+ *
+ * @param {Object} block A `core/paragraph` block.
+ * @return {WPElement} The text band or blank space.
+ */
+export const renderParagraph = ( block ) => {
+	if ( isEmptyParagraph( block ) ) {
+		return (
+			<div
+				className={ blockClasses( block, 'minimap-empty' ) }
+				aria-hidden="true"
+			/>
+		);
+	}
+
+	return renderText( block );
 };
 
 /**
@@ -153,7 +180,7 @@ export const renderList = ( block ) => {
  * @return {WPElement} The quote or a chip when empty.
  */
 export const renderQuote = ( block, ctx ) => {
-	const hasChildren = ( block.innerBlocks || [] ).length > 0;
+	const hasChildren = hasVisibleChildren( block );
 	const value = toHtml( block.attributes.value );
 	const citation = toHtml( block.attributes.citation );
 
@@ -296,7 +323,7 @@ export const renderTable = ( block ) => {
  */
 export const renderDetails = ( block, ctx ) => {
 	const summary = toHtml( block.attributes.summary );
-	const hasChildren = ( block.innerBlocks || [] ).length > 0;
+	const hasChildren = hasVisibleChildren( block );
 
 	if ( ! summary && ! hasChildren ) {
 		return renderChip( block );

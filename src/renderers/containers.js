@@ -1,7 +1,7 @@
 /**
  * Internal dependencies
  */
-import { blockClasses } from './utils';
+import { blockClasses, hasVisibleChildren } from './utils';
 import { renderChip } from './generic';
 
 const { __ } = wp.i18n;
@@ -40,14 +40,15 @@ export const renderInner = ( block, ctx ) => {
 /**
  * Renders a container block as its children, so the minimap mirrors the real
  * document tree. This is the family renderer for any block holding
- * `innerBlocks`; an empty container falls back to the title chip.
+ * `innerBlocks`; an empty container, or one holding only empty paragraphs,
+ * falls back to the title chip.
  *
  * @param {Object} block Block being rendered.
  * @param {Object} ctx   Renderer context.
  * @return {WPElement} The container or a chip.
  */
 export const renderContainer = ( block, ctx ) => {
-	if ( ! ( block.innerBlocks || [] ).length ) {
+	if ( ! hasVisibleChildren( block ) ) {
 		return renderChip( block );
 	}
 

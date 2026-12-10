@@ -428,6 +428,48 @@ test.describe( 'Viewport spotlight', () => {
 		expect( await inkColor( 55 ) ).toBe( 'rgba(0, 0, 0, 0)' );
 	} );
 
+	test( 'keeps an empty paragraph one line tall inside the spotlight', async ( {
+		page,
+	} ) => {
+		await fillWithParagraphs( page, 60 );
+		await page.evaluate( () => {
+			const { getBlocks } = window.wp.data.select( 'core/block-editor' );
+			const { updateBlockAttributes } =
+				window.wp.data.dispatch( 'core/block-editor' );
+			const blocks = getBlocks();
+
+			updateBlockAttributes( blocks[ 30 ].clientId, { content: 'Short' } );
+			updateBlockAttributes( blocks[ 31 ].clientId, { content: '' } );
+		} );
+		await saveSize( page, 'half' );
+		await openMinimap( page );
+
+		await page.frame( { name: 'editor-canvas' } ).evaluate( () => {
+			document
+				.querySelectorAll( '.is-root-container > [data-block]' )[ 29 ]
+				.scrollIntoView( { block: 'start' } );
+		} );
+
+		const entries = getMinimap( page ).locator( ':scope > .core-paragraph' );
+		const empty = entries.nth( 31 );
+		await expect( empty ).toHaveClass( /minimap-empty/ );
+		await expect( empty ).toHaveAttribute( 'data-minimap-in-view', /.*/ );
+		await expect( entries.nth( 30 ) ).toHaveAttribute(
+			'data-minimap-in-view',
+			/.*/
+		);
+
+		// The gap uses the canvas's leading, like the one line beside it.
+		await expect
+			.poll( async () => {
+				const emptyBox = await empty.boundingBox();
+				const lineBox = await entries.nth( 30 ).boundingBox();
+
+				return Math.abs( emptyBox.height - lineBox.height );
+			} )
+			.toBeLessThan( 2 );
+	} );
+
 	test( 'is hidden when the whole post fits in the canvas', async ( {
 		page,
 	} ) => {

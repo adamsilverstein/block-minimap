@@ -54,6 +54,94 @@ test.describe( 'Block rendering', () => {
 		await expect( paragraph.locator( 'em' ) ).toHaveText( 'emphasised' );
 	} );
 
+	test( 'renders an empty paragraph as blank space, not a chip', async ( {
+		page,
+		editor,
+	} ) => {
+		await editor.insertBlock( {
+			name: 'core/paragraph',
+			attributes: { content: 'Before' },
+		} );
+		await editor.insertBlock( { name: 'core/paragraph' } );
+		await editor.insertBlock( {
+			name: 'core/paragraph',
+			attributes: { content: 'After' },
+		} );
+
+		await openMinimap( page );
+
+		const minimap = getMinimap( page );
+		await expect( minimap.locator( '.core-paragraph' ) ).toHaveCount( 3 );
+		await expect( minimap.locator( '.minimap-chip' ) ).toHaveCount( 0 );
+
+		const empty = minimap.locator( '.core-paragraph.minimap-empty' );
+		await expect( empty ).toHaveCount( 1 );
+		await expect( empty ).toHaveText( '' );
+
+		// The gap is as tall as the one line paragraph beside it.
+		const line = minimap.locator( '.core-paragraph' ).first();
+		const emptyBox = await empty.boundingBox();
+		const lineBox = await line.boundingBox();
+		expect( Math.abs( emptyBox.height - lineBox.height ) ).toBeLessThan(
+			2
+		);
+	} );
+
+	test( 'treats whitespace and line breaks as an empty paragraph', async ( {
+		page,
+		editor,
+	} ) => {
+		for ( const content of [ '<br>', ' &nbsp; ', '<br><br>' ] ) {
+			await editor.insertBlock( {
+				name: 'core/paragraph',
+				attributes: { content },
+			} );
+		}
+		await editor.insertBlock( {
+			name: 'core/paragraph',
+			attributes: {
+				content: `<img class="wp-image-1" src="${ TEST_IMAGE_URL }" alt="Inline">`,
+			},
+		} );
+
+		await openMinimap( page );
+
+		const minimap = getMinimap( page );
+		await expect( minimap.locator( '.core-paragraph' ) ).toHaveCount( 4 );
+		await expect(
+			minimap.locator( '.core-paragraph.minimap-empty' )
+		).toHaveCount( 3 );
+		await expect( minimap.locator( '.minimap-chip' ) ).toHaveCount( 0 );
+		await expect(
+			minimap.locator( '.core-paragraph:not(.minimap-empty) img' )
+		).toHaveCount( 1 );
+	} );
+
+	test( 'keeps the chip for a parent holding only an empty paragraph', async ( {
+		page,
+		editor,
+	} ) => {
+		for ( const name of [ 'core/quote', 'core/group', 'core/details' ] ) {
+			await editor.insertBlock( {
+				name,
+				innerBlocks: [ { name: 'core/paragraph' } ],
+			} );
+		}
+
+		await openMinimap( page );
+
+		const minimap = getMinimap( page );
+		for ( const [ className, title ] of [
+			[ 'core-quote', 'Quote' ],
+			[ 'core-group', 'Group' ],
+			[ 'core-details', 'Details' ],
+		] ) {
+			const chip = minimap.locator( `.${ className }` );
+			await expect( chip ).toHaveClass( /minimap-chip/ );
+			await expect( chip ).toHaveText( title );
+		}
+	} );
+
 	test( 'renders an image block as an image with the block URL', async ( {
 		page,
 		editor,

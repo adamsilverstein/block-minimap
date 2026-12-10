@@ -12,6 +12,12 @@ const {
 } = require( '../utils/minimap' );
 
 /**
+ * Block types whose empty state renders as blank space on purpose: an empty
+ * paragraph is spacing the author left, not content to label.
+ */
+const INTENTIONALLY_BLANK = [ 'core/paragraph' ];
+
+/**
  * The coverage gate: every block type insertable at the top level of the
  * post editor gets a recognizable minimap entry. The list is derived at
  * runtime rather than hardcoded, so a block added to core in a later
@@ -79,7 +85,11 @@ test.describe( 'Coverage', () => {
 				name.replace( /\//g, '-' )
 			);
 			const recognizable =
-				entry.hasImage || entry.text !== '' || entry.ariaLabel !== '';
+				entry.hasImage ||
+				entry.text !== '' ||
+				entry.ariaLabel !== '' ||
+				( INTENTIONALLY_BLANK.includes( name ) &&
+					entry.className.includes( 'minimap-empty' ) );
 
 			return ! carriesClass || ! recognizable;
 		} );
