@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file, per [the Ke
 
 ## [Unreleased]
 
+## [1.3.0]
+### Added
+- Clicking the minimap scrolls the editor canvas so the clicked spot lands in the middle of the view, lined up block by block. Dragging the spotlight frame still scrolls as before. ([#86](https://github.com/adamsilverstein/block-minimap/issues/86))
+
+### Changed
+- Empty paragraphs render as blank space about one line tall instead of "Paragraph" chips, so gaps in the minimap match gaps in the post. ([#87](https://github.com/adamsilverstein/block-minimap/issues/87))
+- The build moved to webpack 5 and @wordpress/scripts 37, and development dependencies were updated.
+
+### Fixed
+- With the spotlight on, entries in view are sized to their blocks, so tall images no longer let blocks below the canvas slide into the frame. ([#85](https://github.com/adamsilverstein/block-minimap/issues/85))
+
 ## [1.2.1]
 ### Added
 - A WordPress Playground blueprint that opens a ready-made demo post, linked from both readmes.

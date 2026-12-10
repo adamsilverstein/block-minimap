@@ -4,7 +4,7 @@ Tags: minimap, navigation, block editor, gutenberg, outline
 Requires at least: 5.4
 Tested up to: 7.2
 Requires PHP: 5.6
-Stable tag: 1.2.1
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
 
@@ -41,6 +41,11 @@ Development takes place in the [GitHub repository](https://github.com/adamsilver
 3. Use Block Minimap!
 
 == Changelog ==
+
+= 1.3.0 =
+* Click anywhere on the minimap to jump the editor to that spot.
+* Empty paragraphs show as blank space instead of "Paragraph" chips.
+* The spotlight frame now matches the canvas when tall images are in view.
 
 = 1.2.1 =
 * Confirm compatibility with WordPress 7.2.
