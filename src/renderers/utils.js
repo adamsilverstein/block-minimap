@@ -31,6 +31,27 @@ export const toPlainText = ( value ) => {
 };
 
 /**
+ * Whether a block is a paragraph with no text, which the minimap draws as
+ * blank space.
+ *
+ * @param {Object} block Block to check.
+ * @return {boolean} True for an empty paragraph.
+ */
+export const isEmptyParagraph = ( block ) =>
+	block.name === 'core/paragraph' && ! toHtml( block.attributes.content );
+
+/**
+ * Whether a block has inner blocks that draw something. Children that are
+ * all empty paragraphs would leave the parent as an anonymous blank box, so
+ * they do not count.
+ *
+ * @param {Object} block Block to check.
+ * @return {boolean} True when at least one child is visible.
+ */
+export const hasVisibleChildren = ( block ) =>
+	( block.innerBlocks || [] ).some( ( inner ) => ! isEmptyParagraph( inner ) );
+
+/**
  * The classes every minimap entry carries: `minimap-block` for shared styling
  * plus the block name with its slash flattened, e.g. `core-image`, so styles
  * and tests can address a block type directly.

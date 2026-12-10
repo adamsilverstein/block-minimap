@@ -54,6 +54,34 @@ test.describe( 'Block rendering', () => {
 		await expect( paragraph.locator( 'em' ) ).toHaveText( 'emphasised' );
 	} );
 
+	test( 'renders an empty paragraph as blank space, not a chip', async ( {
+		page,
+		editor,
+	} ) => {
+		await editor.insertBlock( {
+			name: 'core/paragraph',
+			attributes: { content: 'Before' },
+		} );
+		await editor.insertBlock( { name: 'core/paragraph' } );
+		await editor.insertBlock( {
+			name: 'core/paragraph',
+			attributes: { content: 'After' },
+		} );
+
+		await openMinimap( page );
+
+		const minimap = getMinimap( page );
+		await expect( minimap.locator( '.core-paragraph' ) ).toHaveCount( 3 );
+		await expect( minimap.locator( '.minimap-chip' ) ).toHaveCount( 0 );
+
+		const empty = minimap.locator( '.core-paragraph.minimap-empty' );
+		await expect( empty ).toHaveCount( 1 );
+		await expect( empty ).toHaveText( '' );
+
+		const box = await empty.boundingBox();
+		expect( box.height ).toBeGreaterThan( 0 );
+	} );
+
 	test( 'renders an image block as an image with the block URL', async ( {
 		page,
 		editor,

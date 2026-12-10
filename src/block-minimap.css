@@ -28,6 +28,12 @@
 	line-height: 1.2;
 }
 
+/* An empty paragraph is blank space, as tall as one line of text. */
+.minimap-empty {
+	background-color: transparent;
+	min-height: 1.2em;
+}
+
 /* Tier 1 fallback: the block's icon and title in a band. */
 .minimap-chip {
 	display: flex;
