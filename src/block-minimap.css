@@ -357,18 +357,30 @@ pre.minimap-pre {
 
 /*
  * Inside the spotlight, entries whose blocks show in the canvas draw as a
- * miniature of the canvas's text column: real text at the column's size,
- * line height and block gap scaled to the minimap's width, with nothing
- * clamped, so the framed part lines up with what the canvas shows. The
- * scroll sync measures the column and sets the `--minimap-lens-*`
- * properties. The compact rules that do not scale with `--minimap-scale`
- * skip these entries.
+ * miniature of the canvas's text column: real text at the column's size
+ * and line height scaled to the minimap's width, with nothing clamped. Each
+ * entry also takes its block's height in the canvas, gap included, scaled
+ * the same way, so media and anything else that draws smaller than its
+ * block still leaves the framed part lined up with what the canvas shows.
+ * The scroll sync measures the column and the blocks and sets the
+ * `--minimap-lens-*` properties. The compact rules that do not scale with
+ * `--minimap-scale` skip these entries.
  */
-#minimap-container > .minimap-block[data-minimap-in-view] {
+#minimap-container > [data-minimap-in-view] {
 	--minimap-scale: var( --minimap-lens, 1 );
+	box-sizing: border-box;
+	height: var( --minimap-lens-height, auto );
+	margin-top: 0;
+	margin-bottom: var( --minimap-lens-gap, 10px );
+	overflow: clip;
 	font-size: var( --minimap-lens-font, 9.1px );
 	line-height: var( --minimap-lens-leading, 1.2 );
-	margin-bottom: var( --minimap-lens-gap, 10px );
+}
+
+#minimap-container > img.minimap-media[data-minimap-in-view] {
+	max-height: none;
+	object-fit: contain;
+	object-position: left top;
 }
 
 #minimap-container > .minimap-block:is( h1, h2, h3, h4, h5, h6 )[data-minimap-in-view] {

@@ -257,6 +257,116 @@ test.describe( 'Viewport spotlight', () => {
 		expect( scrolled ).toBeLessThan( max * 0.5 );
 	} );
 
+	test( 'frames only what the canvas shows, around tall media', async ( {
+		page,
+	} ) => {
+		// A tall image in the canvas draws as a short thumbnail at rest.
+		await page.evaluate( ( url ) => {
+			const { createBlock } = window.wp.blocks;
+			const text =
+				'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. '.repeat(
+					4
+				);
+			const paragraphs = ( count ) =>
+				Array.from( { length: count }, () =>
+					createBlock( 'core/paragraph', { content: text } )
+				);
+
+			window.wp.data
+				.dispatch( 'core/block-editor' )
+				.resetBlocks( [
+					...paragraphs( 6 ),
+					createBlock( 'core/image', {
+						url,
+						height: '500px',
+						scale: 'cover',
+					} ),
+					...paragraphs( 12 ),
+				] );
+		}, TEST_IMAGE_URL );
+		await openMinimap( page );
+		await expect( getSpotlight( page ) ).toBeVisible();
+
+		// Put the image at the bottom of the canvas, above unseen paragraphs.
+		await page.frame( { name: 'editor-canvas' } ).evaluate( () => {
+			document
+				.querySelector( '.is-root-container > .wp-block-image' )
+				.scrollIntoView( { block: 'end' } );
+		} );
+
+		/*
+		 * Each block's place in the canvas viewport, and its entry's place in
+		 * the frame, as fractions of their heights.
+		 */
+		const measure = async () => {
+			const canvas = await page
+				.frame( { name: 'editor-canvas' } )
+				.evaluate( () => {
+					const height = document.scrollingElement.clientHeight;
+
+					return Array.from(
+						document.querySelectorAll(
+							'.is-root-container > [data-block]'
+						),
+						( block ) => {
+							const rect = block.getBoundingClientRect();
+
+							return {
+								top: rect.top / height,
+								bottom: rect.bottom / height,
+							};
+						}
+					);
+				} );
+			const minimap = await page.evaluate( () => {
+				const frame = document
+					.querySelector( '.minimap-spotlight' )
+					.getBoundingClientRect();
+
+				return Array.from(
+					document.querySelectorAll(
+						'#minimap-container > [data-minimap-block]:not(.title)'
+					),
+					( entry ) => {
+						const rect = entry.getBoundingClientRect();
+
+						return {
+							top: ( rect.top - frame.top ) / frame.height,
+							bottom: ( rect.bottom - frame.top ) / frame.height,
+						};
+					}
+				);
+			} );
+
+			return canvas.map( ( block, index ) => ( {
+				block,
+				entry: minimap[ index ],
+			} ) );
+		};
+
+		await expect
+			.poll( async () => {
+				const pairs = await measure();
+
+				return pairs.every( ( { block, entry } ) => {
+					// Blocks out of view stay out of the frame.
+					if ( block.top >= 1 ) {
+						return entry.top >= 0.98;
+					}
+
+					if ( block.bottom <= 0 ) {
+						return entry.bottom <= 0.02;
+					}
+
+					// Blocks in view sit at the same height in the frame.
+					return (
+						block.top < 0 || Math.abs( entry.top - block.top ) < 0.05
+					);
+				} );
+			} )
+			.toBe( true );
+	} );
+
 	test( 'draws the entries in view at full size in compact sizes', async ( {
 		page,
 	} ) => {
