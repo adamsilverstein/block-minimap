@@ -41,6 +41,15 @@ const TITLE_ID = 'title';
  */
 const REATTACH_INTERVAL = 500;
 
+/** How far a press may move, in pixels, and still count as a click. */
+const CLICK_SLOP = 4;
+
+/**
+ * Marks the minimap container while clicking it can scroll the canvas, for
+ * the pointer cursor.
+ */
+const NAVIGABLE_ATTRIBUTE = 'data-minimap-navigable';
+
 /**
  * Rounds a size to a hundredth of a pixel, so a subpixel change in the
  * canvas does not redraw the minimap.
@@ -381,6 +390,7 @@ export default class ScrollSync {
 		this.pendingSource = null;
 		this.drag = null;
 		this.dragFrame = null;
+		this.press = null;
 		this.lens = null;
 		this.resizeObserver = null;
 		// The scroll position each side was last moved to by the sync itself.
@@ -567,9 +577,15 @@ export default class ScrollSync {
 
 	sync( source ) {
 		if ( ! this.canvas || ! this.minimapScroller ) {
+			this.container.removeAttribute( NAVIGABLE_ATTRIBUTE );
 			this.hideSpotlight();
 			return;
 		}
+
+		this.container.toggleAttribute(
+			NAVIGABLE_ATTRIBUTE,
+			! this.canvasShowsAll()
+		);
 
 		const canvasAnchors = getCanvasAnchors( this.canvas );
 
@@ -1007,6 +1023,69 @@ export default class ScrollSync {
 		if ( spotlight ) {
 			spotlight.hidden = true;
 		}
+	}
+
+	/**
+	 * Notes where a press on the minimap started, so a click can tell a
+	 * press and drag from a plain click.
+	 *
+	 * @param {PointerEvent} event The pointerdown on the minimap container.
+	 */
+	startPress( event ) {
+		this.press = { x: event.clientX, y: event.clientY };
+	}
+
+	/**
+	 * Scrolls the canvas to center the content under a click on the
+	 * minimap, through the same breakpoints the spotlight is placed with.
+	 *
+	 * @param {MouseEvent} event The click on the minimap container.
+	 */
+	navigateTo( event ) {
+		const press = this.press;
+
+		this.press = null;
+
+		// Entries draw rich text as HTML, links included: never follow one.
+		if ( event.target.closest( 'a' ) ) {
+			event.preventDefault();
+		}
+
+		if ( ! this.canvas || ! this.minimapScroller ) {
+			return;
+		}
+
+		// A press that moved, or ended a text selection, is not a jump.
+		const moved =
+			press &&
+			Math.hypot( event.clientX - press.x, event.clientY - press.y ) >
+				CLICK_SLOP;
+		const selection = this.container.ownerDocument.getSelection();
+
+		if ( moved || ( selection && ! selection.isCollapsed ) ) {
+			return;
+		}
+
+		event.preventDefault();
+
+		const scroller = this.canvas.scroller;
+		const points = this.getSpotlightBreakpoints(
+			getCanvasAnchors( this.canvas ),
+			getMinimapAnchors( this.container, this.minimapScroller )
+		);
+		const offset = mapOffset(
+			points,
+			event.clientY - this.container.getBoundingClientRect().top,
+			true
+		);
+		const reduceMotion = window.matchMedia(
+			'(prefers-reduced-motion: reduce)'
+		).matches;
+
+		scroller.scrollTo( {
+			top: Math.max( 0, offset - scroller.clientHeight / 2 ),
+			behavior: reduceMotion ? 'instant' : 'smooth',
+		} );
 	}
 
 	/**
