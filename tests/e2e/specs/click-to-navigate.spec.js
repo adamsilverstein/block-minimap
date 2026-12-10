@@ -101,6 +101,53 @@ const findVisibleEntry = ( page, which ) =>
 			: null;
 	}, which );
 
+/**
+ * Waits until the canvas, the minimap and the spotlight stop moving: the
+ * same positions over several animation frames.
+ *
+ * @param {import('@playwright/test').Page} page Playwright page.
+ */
+const waitForSettled = ( page ) =>
+	expect
+		.poll( () =>
+			page.evaluate( async () => {
+				const container =
+					document.getElementById( 'minimap-container' );
+				const read = () => {
+					const canvas = document.querySelector(
+						'iframe[name="editor-canvas"]'
+					).contentDocument.scrollingElement;
+					const spotlight =
+						document.querySelector( '.minimap-spotlight' );
+					let scroller = container.parentElement;
+
+					while (
+						! /^(auto|scroll|overlay)$/.test(
+							window.getComputedStyle( scroller ).overflowY
+						)
+					) {
+						scroller = scroller.parentElement;
+					}
+
+					return [
+						canvas.scrollTop,
+						scroller.scrollTop,
+						spotlight ? spotlight.style.transform : '',
+					].join();
+				};
+				const before = read();
+
+				for ( let frame = 0; frame < 5; frame++ ) {
+					await new Promise( ( resolve ) =>
+						window.requestAnimationFrame( resolve )
+					);
+				}
+
+				return read() === before;
+			} )
+		)
+		.toBe( true );
+
 for ( const spotlight of [ true, false ] ) {
 	test.describe( `Click to navigate, highlight ${
 		spotlight ? 'on' : 'off'
@@ -156,7 +203,7 @@ for ( const spotlight of [ true, false ] ) {
 				.toBeCloseTo( 0.5, 1 );
 
 			// Let the minimap catch up with the canvas.
-			await page.waitForTimeout( 300 );
+			await waitForSettled( page );
 			const entry = await findVisibleEntry( page, 'first' );
 
 			expect( entry ).not.toBeNull();
@@ -173,6 +220,43 @@ for ( const spotlight of [ true, false ] ) {
 			await expect
 				.poll( () => paragraphInCanvas( page, entry.index ) )
 				.toBeLessThan( 0.8 );
+		} );
+
+		test( 'jumps at once when motion is reduced', async ( { page } ) => {
+			await page.emulateMedia( { reducedMotion: 'reduce' } );
+
+			const entry = await findVisibleEntry( page, 'last' );
+
+			expect( entry ).not.toBeNull();
+
+			await page.mouse.click( entry.x, entry.y );
+
+			// No polling: an instant scroll is done by the time click returns.
+			const position = await paragraphInCanvas( page, entry.index );
+
+			expect( position ).toBeGreaterThan( 0.2 );
+			expect( position ).toBeLessThan( 0.8 );
+		} );
+
+		test( 'pressing and dragging across the minimap does not jump', async ( {
+			page,
+		} ) => {
+			// No text gets selected, so only the pointer movement holds it back.
+			await page.addStyleTag( {
+				content: '#minimap-container { user-select: none; }',
+			} );
+
+			const entry = await findVisibleEntry( page, 'last' );
+
+			expect( entry ).not.toBeNull();
+
+			await page.mouse.move( entry.x, entry.y );
+			await page.mouse.down();
+			await page.mouse.move( entry.x, entry.y - 30, { steps: 5 } );
+			await page.mouse.up();
+			await waitForSettled( page );
+
+			expect( await canvasScrollTop( page ) ).toBe( 0 );
 		} );
 	} );
 }
@@ -194,15 +278,42 @@ test.describe( 'Click to navigate with the spotlight', () => {
 				.scrollIntoView( { block: 'start' } );
 		} );
 		await expect( page.locator( '.minimap-spotlight' ) ).toBeVisible();
-		// Let the sync settle before reading where the canvas sits.
-		await page.waitForTimeout( 300 );
+		await waitForSettled( page );
 		const before = await canvasScrollTop( page );
 
 		await page.locator( '.minimap-spotlight' ).click();
-		await page.waitForTimeout( 300 );
+		await waitForSettled( page );
 
 		expect(
 			Math.abs( ( await canvasScrollTop( page ) ) - before )
 		).toBeLessThan( 20 );
+	} );
+
+	test( 'a frame drag released off the frame keeps the drag result', async ( {
+		page,
+	} ) => {
+		await expect( page.locator( '.minimap-spotlight' ) ).toBeVisible();
+		await waitForSettled( page );
+
+		const box = await page.locator( '.minimap-spotlight' ).boundingBox();
+		const x = box.x + box.width / 2;
+		const y = box.y + 5;
+
+		await page.mouse.move( x, y );
+		await page.mouse.down();
+		await page.mouse.move( x, y + 60, { steps: 8 } );
+		// Leave the frame sideways: the captured pointer still ends the drag.
+		await page.mouse.move( box.x - 100, y + 60, { steps: 4 } );
+		await waitForSettled( page );
+		const dragged = await canvasScrollTop( page );
+
+		expect( dragged ).toBeGreaterThan( 0 );
+
+		await page.mouse.up();
+		await waitForSettled( page );
+
+		expect(
+			Math.abs( ( await canvasScrollTop( page ) ) - dragged )
+		).toBeLessThan( 5 );
 	} );
 } );

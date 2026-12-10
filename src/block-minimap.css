@@ -440,7 +440,7 @@ pre.minimap-pre {
 }
 
 /* A click on the minimap jumps the canvas there (#86). */
-#minimap-container {
+#minimap-container[data-minimap-navigable] {
 	cursor: pointer;
 }
 
