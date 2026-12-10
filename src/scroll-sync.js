@@ -42,6 +42,34 @@ const TITLE_ID = 'title';
 const REATTACH_INTERVAL = 500;
 
 /**
+ * Rounds a size to a hundredth of a pixel, so a subpixel change in the
+ * canvas does not redraw the minimap.
+ *
+ * @param {number} value The size.
+ * @return {number} The rounded size.
+ */
+const round = ( value ) => Math.round( value * 100 ) / 100;
+
+/**
+ * Sets or clears an inline custom property, only when it changes.
+ *
+ * @param {Element} el    The element.
+ * @param {string}  name  The property name.
+ * @param {string}  value The value, or an empty string to clear it.
+ */
+function setStyle( el, name, value ) {
+	if ( el.style.getPropertyValue( name ) === value ) {
+		return;
+	}
+
+	if ( value ) {
+		el.style.setProperty( name, value );
+	} else {
+		el.style.removeProperty( name );
+	}
+}
+
+/**
  * Finds the nearest ancestor that scrolls vertically.
  *
  * Reads the overflow style rather than comparing heights, so a scroller
@@ -354,6 +382,7 @@ export default class ScrollSync {
 		this.drag = null;
 		this.dragFrame = null;
 		this.lens = null;
+		this.resizeObserver = null;
 		// The scroll position each side was last moved to by the sync itself.
 		this.expected = new Map();
 
@@ -427,7 +456,32 @@ export default class ScrollSync {
 		}
 	}
 
+	/**
+	 * Resyncs when the canvas content changes height without scrolling,
+	 * such as when an image finishes loading, so the entries in view keep
+	 * their blocks' heights.
+	 *
+	 * @param {Object} canvas The canvas view.
+	 */
+	observeCanvas( canvas ) {
+		const view = canvas.root.ownerDocument.defaultView;
+
+		if ( ! view.ResizeObserver ) {
+			return;
+		}
+
+		this.resizeObserver = new view.ResizeObserver( this.syncFromCanvas );
+		this.resizeObserver.observe(
+			canvas.root.querySelector( '.is-root-container' ) || canvas.root
+		);
+	}
+
 	detachCanvas() {
+		if ( this.resizeObserver ) {
+			this.resizeObserver.disconnect();
+			this.resizeObserver = null;
+		}
+
 		if ( this.canvas ) {
 			this.canvas.eventTarget.removeEventListener(
 				'scroll',
@@ -592,7 +646,8 @@ export default class ScrollSync {
 		const { scrollTop, clientHeight } = this.canvas.scroller;
 		const viewBottom = scrollTop + clientHeight;
 		const tops = Array.from( canvasAnchors.values() );
-		const inView = new Set();
+		// How far each block runs in the canvas, to the next one's top.
+		const spans = new Map();
 
 		Array.from( canvasAnchors.keys() ).forEach( ( id, index ) => {
 			const top = tops[ index ];
@@ -602,31 +657,47 @@ export default class ScrollSync {
 					: getCanvasContentEnd( this.canvas );
 
 			if ( top < viewBottom && bottom > scrollTop ) {
-				inView.add( id );
+				// A hidden block can sit below the next one's top.
+				spans.set( id, Math.max( 0, bottom - top ) );
 			}
 		} );
 
+		this.lens = enabled ? this.measureLens( new Set( spans.keys() ) ) : null;
+
+		// The canvas viewport scaled to the spotlight.
+		const scale = this.lens ? this.lens.height / clientHeight : 0;
+
 		Array.from( this.container.children ).forEach( ( entry ) => {
-			const show =
-				enabled && inView.has( entry.getAttribute( ENTRY_ATTRIBUTE ) );
+			const span = spans.get( entry.getAttribute( ENTRY_ATTRIBUTE ) );
+			const show = enabled && span !== undefined;
 
 			if ( show !== entry.hasAttribute( IN_VIEW_ATTRIBUTE ) ) {
 				entry.toggleAttribute( IN_VIEW_ATTRIBUTE, show );
 			}
+
+			/*
+			 * Each entry in view takes its block's share of the canvas, gap
+			 * included, so the spotlight frames just what the canvas shows,
+			 * however short the entry would draw on its own: a tall image
+			 * is otherwise a small thumbnail, and the blocks below it slide
+			 * up into the frame.
+			 */
+			setStyle(
+				entry,
+				'--minimap-lens-height',
+				show && this.lens ? `${ round( span * scale ) }px` : ''
+			);
 		} );
 
-		this.lens = enabled ? this.measureLens( inView ) : null;
-
 		if ( this.lens ) {
-			const { style } = this.container;
-
 			Object.entries( this.lens.properties ).forEach(
-				( [ name, value ] ) => {
-					if ( style.getPropertyValue( name ) !== value ) {
-						style.setProperty( name, value );
-					}
-				}
+				( [ name, value ] ) => setStyle( this.container, name, value )
 			);
+		} else {
+			// Entries fall back to their full size and spacing without a lens.
+			Array.from( this.container.style )
+				.filter( ( name ) => name.startsWith( '--minimap-lens' ) )
+				.forEach( ( name ) => setStyle( this.container, name, '' ) );
 		}
 	}
 
@@ -636,7 +707,7 @@ export default class ScrollSync {
 	 * the spotlight.
 	 *
 	 * The column scaled down to the width of a minimap entry sets the text
-	 * size, line height and gap between blocks, and the canvas viewport
+	 * size and line height, and the canvas viewport
 	 * scaled the same way sets the spotlight's height. All of it depends on
 	 * the canvas layout alone, not on where it is scrolled, so the
 	 * spotlight keeps one size while scrolling.
@@ -649,8 +720,8 @@ export default class ScrollSync {
 		const order = select( 'core/block-editor' ).getBlockOrder();
 
 		/*
-		 * The column is measured from the blocks in view, so the gap below
-		 * it matches what the canvas shows. When those are all set wide or
+		 * The column is measured from the blocks in view, so the text size
+		 * matches what the canvas shows. When those are all set wide or
 		 * full, any other block in the post gives the same column width,
 		 * so the spotlight keeps its size over a full width cover.
 		 */
@@ -672,11 +743,6 @@ export default class ScrollSync {
 		const style = view.getComputedStyle( column );
 		const leading =
 			parseFloat( style.lineHeight ) / parseFloat( style.fontSize );
-		const next = column.nextElementSibling;
-		const gap = next
-			? next.getBoundingClientRect().top -
-			  column.getBoundingClientRect().bottom
-			: fontSize;
 		const heading = this.canvas.root.querySelector(
 			'.is-root-container > h2, .is-root-container > h3'
 		);
@@ -688,9 +754,6 @@ export default class ScrollSync {
 			this.canvas.scroller.clientHeight * ratio,
 			this.minimapScroller.clientHeight * MAX_SPOTLIGHT_SHARE
 		);
-		// Rounded so a subpixel change in the canvas does not redraw.
-		const round = ( value ) => Math.round( value * 100 ) / 100;
-
 		return {
 			height,
 			properties: {
@@ -702,9 +765,8 @@ export default class ScrollSync {
 					? String( round( leading ) )
 					: '1.2',
 				'--minimap-lens-heading': String( round( headingScale ) ),
-				'--minimap-lens-gap': `${ round(
-					Math.max( 0, gap ) * ratio
-				) }px`,
+				// Each entry's height carries the gap below its block.
+				'--minimap-lens-gap': '0px',
 			},
 		};
 	}
